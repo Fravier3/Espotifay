@@ -68,11 +68,13 @@ export function createPlayer(audio, { standby = null, change, progress, failure,
   function syncMedia(item) {
     if (!('mediaSession' in navigator) || !('MediaMetadata' in window)) return
     const src = artworkSources(item)[0]
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: item.title,
-      artist: item.artist,
-      artwork: src ? [{ src }] : []
-    })
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: item.title,
+        artist: item.artist,
+        artwork: src ? [{ src }] : []
+      })
+    } catch { /* Metadata must never prevent audio playback. */ }
   }
 
   // Authorize this same media element during the tap, before metadata awaits.
@@ -242,6 +244,11 @@ export function createPlayer(audio, { standby = null, change, progress, failure,
   }
   function updateProgress() {
     progress(Number.isFinite(audio.duration) ? audio.duration : 0, audio.currentTime)
+    try {
+      if (Number.isFinite(audio.duration) && audio.duration > 0 && Number.isFinite(audio.currentTime) && audio.playbackRate > 0) {
+        navigator.mediaSession?.setPositionState?.({duration: audio.duration, position: Math.max(0, Math.min(audio.duration, audio.currentTime)), playbackRate: audio.playbackRate})
+      }
+    } catch { /* Optional lock-screen position metadata. */ }
   }
   function syncPlaybackState() {
     try {
